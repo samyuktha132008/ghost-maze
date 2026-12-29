@@ -43,9 +43,14 @@ export class HazardManager {
         x: t.x,
         y: t.y,
         radius: 9,
-        speed: 55 + this.level * 4,
+        baseSpeed: 52 + this.level * 4,
+        chaseSpeed: 84 + this.level * 5,
+        speed: 52 + this.level * 4,
         dir: this._randomDir(),
         phase: Math.random() * Math.PI * 2,
+        state: "patrol", // patrol | chase | search
+        lastSeen: null,
+        searchTimer: 0,
       });
     }
 
@@ -85,7 +90,7 @@ export class HazardManager {
     return dirs[Math.floor(Math.random() * dirs.length)];
   }
 
-  update(dt) {
+  update(dt, player, revealStrength = 0) {
     this.time += dt;
 
     for (const h of this.hazards) {
@@ -97,32 +102,95 @@ export class HazardManager {
         continue;
       }
 
-      const moveX = h.dir.dx * h.speed * dt;
-      const moveY = h.dir.dy * h.speed * dt;
+      if (h.type === "ghost" && player) {
+        this._updateGhostAI(h, dt, player, revealStrength);
+        continue;
+      }
 
-      if (!this.maze.collidesWithCircle(h.x + moveX, h.y + moveY, h.radius)) {
-        h.x += moveX;
-        h.y += moveY;
-      } else {
-        // Pick a new valid direction
-        const dirs = [
-          { dx: 1, dy: 0 },
-          { dx: -1, dy: 0 },
-          { dx: 0, dy: 1 },
-          { dx: 0, dy: -1 },
-        ].sort(() => Math.random() - 0.5);
+      this._movePatrol(h, dt);
+    }
+  }
 
-        for (const d of dirs) {
-          if (
-            !this.maze.collidesWithCircle(
-              h.x + d.dx * 4,
-              h.y + d.dy * 4,
-              h.radius
-            )
-          ) {
-            h.dir = d;
-            break;
-          }
+  _updateGhostAI(h, dt, player, revealStrength) {
+    const dx = player.x - h.x;
+    const dy = player.y - h.y;
+    const dist = Math.hypot(dx, dy);
+    // Ghosts detect players farther away when the player uses Spacebar reveal
+    const detectRange = 95 + revealStrength * 65;
+
+    if (dist <= detectRange) {
+      h.state = "chase";
+      h.lastSeen = { x: player.x, y: player.y };
+      h.searchTimer = 2.5;
+      h.speed = h.chaseSpeed;
+      this._moveToward(h, player.x, player.y, dt);
+    } else if (h.state === "chase" || h.state === "search") {
+      h.state = "search";
+      h.speed = h.baseSpeed * 1.1;
+      h.searchTimer -= dt;
+
+      if (h.lastSeen) {
+        const sdx = h.lastSeen.x - h.x;
+        const sdy = h.lastSeen.y - h.y;
+        if (Math.hypot(sdx, sdy) > 8) {
+          this._moveToward(h, h.lastSeen.x, h.lastSeen.y, dt);
+        }
+      }
+
+      if (h.searchTimer <= 0) {
+        // Lost track of player -> return to patrol
+        h.state = "patrol";
+        h.lastSeen = null;
+        h.speed = h.baseSpeed;
+      }
+    } else {
+      h.speed = h.baseSpeed;
+      this._movePatrol(h, dt);
+    }
+  }
+
+  _moveToward(h, targetX, targetY, dt) {
+    const dx = targetX - h.x;
+    const dy = targetY - h.y;
+    const len = Math.hypot(dx, dy);
+    if (len < 0.001) return;
+
+    const vx = (dx / len) * h.speed * dt;
+    const vy = (dy / len) * h.speed * dt;
+
+    if (!this.maze.collidesWithCircle(h.x + vx, h.y, h.radius)) {
+      h.x += vx;
+    }
+    if (!this.maze.collidesWithCircle(h.x, h.y + vy, h.radius)) {
+      h.y += vy;
+    }
+  }
+
+  _movePatrol(h, dt) {
+    const moveX = h.dir.dx * h.speed * dt;
+    const moveY = h.dir.dy * h.speed * dt;
+
+    if (!this.maze.collidesWithCircle(h.x + moveX, h.y + moveY, h.radius)) {
+      h.x += moveX;
+      h.y += moveY;
+    } else {
+      const dirs = [
+        { dx: 1, dy: 0 },
+        { dx: -1, dy: 0 },
+        { dx: 0, dy: 1 },
+        { dx: 0, dy: -1 },
+      ].sort(() => Math.random() - 0.5);
+
+      for (const d of dirs) {
+        if (
+          !this.maze.collidesWithCircle(
+            h.x + d.dx * 4,
+            h.y + d.dy * 4,
+            h.radius
+          )
+        ) {
+          h.dir = d;
+          break;
         }
       }
     }
@@ -161,16 +229,47 @@ export class HazardManager {
         }
         ctx.restore();
       } else if (h.type === "ghost") {
-        const bob = Math.sin(this.time * 4 + h.phase) * 2;
+        const bob = Math.sin(this.time * 4 + h.phase) * 2.5;
+        const gy = h.y + bob;
         ctx.save();
-        ctx.fillStyle = "rgba(226, 232, 240, 0.78)";
+
+        // Spectral aura
+        ctx.fillStyle =
+          h.state === "chase"
+            ? "rgba(239, 68, 68, 0.25)"
+            : h.state === "search"
+            ? "rgba(245, 158, 11, 0.2)"
+            : "rgba(186, 230, 253, 0.14)";
         ctx.beginPath();
-        ctx.arc(h.x, h.y + bob, h.radius, 0, Math.PI * 2);
+        ctx.arc(h.x, gy, h.radius + 4, 0, Math.PI * 2);
         ctx.fill();
+
+        // Ghost body + wavy tail
+        ctx.fillStyle =
+          h.state === "chase"
+            ? "rgba(252, 165, 165, 0.88)"
+            : "rgba(226, 232, 240, 0.82)";
+        ctx.beginPath();
+        ctx.arc(h.x, gy - 1, h.radius, Math.PI, 0);
+        const wave = Math.sin(this.time * 8 + h.phase) * 2;
+        ctx.lineTo(h.x + h.radius, gy + h.radius - 2);
+        ctx.quadraticCurveTo(h.x + 4, gy + h.radius + wave, h.x, gy + h.radius - 2);
+        ctx.quadraticCurveTo(h.x - 4, gy + h.radius - wave, h.x - h.radius, gy + h.radius - 2);
+        ctx.closePath();
+        ctx.fill();
+
         // Eerie eyes
-        ctx.fillStyle = "#0f172a";
-        ctx.fillRect(h.x - 4, h.y + bob - 2, 2, 3);
-        ctx.fillRect(h.x + 2, h.y + bob - 2, 2, 3);
+        ctx.fillStyle = h.state === "chase" ? "#991b1b" : "#0f172a";
+        ctx.fillRect(h.x - 4, gy - 3, 2.2, 3);
+        ctx.fillRect(h.x + 2, gy - 3, 2.2, 3);
+
+        // Visual warning indicator (! for chase, ? for search)
+        if (h.state === "chase" || h.state === "search") {
+          ctx.font = "bold 11px system-ui, sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillStyle = h.state === "chase" ? "#ef4444" : "#f59e0b";
+          ctx.fillText(h.state === "chase" ? "!" : "?", h.x, gy - h.radius - 5);
+        }
         ctx.restore();
       } else if (h.type === "shadow") {
         ctx.save();

@@ -143,7 +143,8 @@ export class Game {
 
     this.player.update(dt, this.input, this.maze);
     this.atmosphere.update(dt);
-    this.hazards.update(dt);
+    const revealStrength = this.atmosphere.getRevealStrength();
+    this.hazards.update(dt, this.player, revealStrength);
 
     if (this.invulnTimer > 0) {
       this.invulnTimer = Math.max(0, this.invulnTimer - dt);
