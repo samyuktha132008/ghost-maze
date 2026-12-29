@@ -31,6 +31,24 @@ const LEVEL_1_MAP = [
   "####################",
 ];
 
+const LEVEL_2_MAP = [
+  "####################",
+  "#E..#...T..#..W...X#",
+  "#.#.#.####.#.#####.#",
+  "#.#...#..B.#.....#.#",
+  "#.###.#.##.###.#.#.#",
+  "#T..#.#..S...#.#.T.#",
+  "###.#.###H##.#.###.#",
+  "#...#....T...#.....#",
+  "#.#####.####.#####.#",
+  "#.#...B.#..R.#...#.#",
+  "#.#.###.#.##.#.#.#.#",
+  "#T..#...#....#.#..T#",
+  "###.#.######.#.###.#",
+  "#D..P....S...#..B..#",
+  "####################",
+];
+
 export class Maze {
   constructor(cols = 20, rows = 15, level = 1) {
     this.cols = cols;
@@ -41,10 +59,13 @@ export class Maze {
     this.spawn = { x: TILE_SIZE * 1.5, y: TILE_SIZE * 1.5 };
     this.exit = { x: TILE_SIZE * 1.5, y: TILE_SIZE * 1.5, col: 1, row: 1 };
 
-    this.grid =
-      level === 1
-        ? LEVEL_1_MAP.map((row) => row.split(""))
-        : this._generateSolvableMaze();
+    if (level === 1) {
+      this.grid = LEVEL_1_MAP.map((row) => row.split(""));
+    } else if (level === 2) {
+      this.grid = LEVEL_2_MAP.map((row) => row.split(""));
+    } else {
+      this.grid = this._generateSolvableMaze();
+    }
     this._parseEntities();
     this.staticCanvas = this._buildStaticLayer();
   }
@@ -309,6 +330,7 @@ export class Maze {
           else if (ch === "R") this._drawEerieRune(ctx, x, y);
           else if (ch === "T") this._drawTorchBracket(ctx, x, y);
           else if (ch === "X") this._drawExit(ctx, x, y);
+          else if (ch === "H") this._drawHiddenPassage(ctx, x, y);
         }
       }
     }
@@ -476,6 +498,14 @@ export class Maze {
     ctx.beginPath();
     ctx.arc(cx, cy - 3, 3, 0, Math.PI * 2);
     ctx.fill();
+  }
+
+  _drawHiddenPassage(ctx, x, y) {
+    // Walkable secret passage with faint cracked-stone markings
+    ctx.strokeStyle = "rgba(100, 116, 139, 0.35)";
+    ctx.setLineDash([3, 3]);
+    ctx.strokeRect(x + 3, y + 3, this.tileSize - 6, this.tileSize - 6);
+    ctx.setLineDash([]);
   }
 
   _drawExit(ctx, x, y) {
