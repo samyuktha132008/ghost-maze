@@ -12,31 +12,98 @@ export class Game {
     this.ctx = ctx;
     this.input = input;
 
+    // HUD elements
     this.statusEl = document.getElementById("status");
     this.energyFillEl = document.getElementById("energyFill");
     this.scoreEl = document.getElementById("score");
+    this.livesEl = document.getElementById("lives");
     this.objectivesEl = document.getElementById("objectives");
-    this.victoryOverlayEl = document.getElementById("victoryOverlay");
+    this.muteBtnEl = document.getElementById("muteBtn");
+    this.pauseBtnEl = document.getElementById("pauseBtn");
+
+    // Overlays
+    this.overlays = {
+      menu: document.getElementById("mainMenuOverlay"),
+      help: document.getElementById("howToPlayOverlay"),
+      intro: document.getElementById("levelIntroOverlay"),
+      pause: document.getElementById("pauseOverlay"),
+      victory: document.getElementById("victoryOverlay"),
+      gameover: document.getElementById("gameOverOverlay"),
+      final_victory: document.getElementById("finalVictoryOverlay"),
+    };
+
+    this.introTitleEl = document.getElementById("introTitle");
+    this.introDetailsEl = document.getElementById("introDetails");
     this.victoryTitleEl = document.getElementById("victoryTitle");
     this.victoryDetailsEl = document.getElementById("victoryDetails");
     this.nextLevelBtnEl = document.getElementById("nextLevelBtn");
-    this.muteBtnEl = document.getElementById("muteBtn");
+    this.gameOverDetailsEl = document.getElementById("gameOverDetails");
+    this.finalVictoryDetailsEl = document.getElementById("finalVictoryDetails");
 
     this.audio = new SoundManager();
     this.level = 1;
+    this.maxLevels = 2;
     this.score = 0;
+    this.lives = 3;
     this.levelTime = 0;
     this.invulnTimer = 0;
     this.footstepTimer = 0;
     this.shakeTimer = 0;
-    this.isVictory = false;
+    this.state = "menu";
+
     this.spaceWasDown = false;
     this.mWasDown = false;
     this.enterWasDown = false;
+    this.escWasDown = false;
 
-    if (this.nextLevelBtnEl) {
-      this.nextLevelBtnEl.addEventListener("click", () => this._advanceLevel());
-    }
+    this._bindButtons();
+    this._initLevel();
+    this._setState("menu");
+  }
+
+  _bindButtons() {
+    const bind = (id, fn) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener("click", fn);
+    };
+
+    bind("playBtn", () => {
+      this.audio.init();
+      this.level = 1;
+      this.score = 0;
+      this.lives = 3;
+      this._initLevel();
+      this._showIntro();
+    });
+    bind("howToPlayBtn", () => this._setState("help"));
+    bind("backFromHelpBtn", () => this._setState("menu"));
+    bind("startLevelBtn", () => this._setState("playing"));
+    bind("pauseBtn", () => {
+      if (this.state === "playing") this._setState("paused");
+      else if (this.state === "paused") this._setState("playing");
+    });
+    bind("resumeBtn", () => this._setState("playing"));
+    bind("restartBtn", () => {
+      this._initLevel();
+      this._setState("playing");
+    });
+    bind("pauseMenuBtn", () => this._setState("menu"));
+    bind("nextLevelBtn", () => this._advanceLevel());
+    bind("retryBtn", () => {
+      this.lives = 3;
+      this._initLevel();
+      this._setState("playing");
+    });
+    bind("gameOverMenuBtn", () => this._setState("menu"));
+    bind("playAgainBtn", () => {
+      this.level = 1;
+      this.score = 0;
+      this.lives = 3;
+      this._initLevel();
+      this._showIntro();
+    });
+    bind("finalMenuBtn", () => this._setState("menu"));
+
     if (this.muteBtnEl) {
       this.muteBtnEl.addEventListener("click", () => {
         this.audio.init();
@@ -44,17 +111,31 @@ export class Game {
         this.muteBtnEl.textContent = muted ? "🔇" : "🔊";
       });
     }
+  }
 
-    this._initLevel();
+  _setState(newState) {
+    this.state = newState;
+    for (const [key, el] of Object.entries(this.overlays)) {
+      if (el) el.classList.toggle("hidden", key !== newState);
+    }
+  }
+
+  _showIntro() {
+    if (this.introTitleEl) {
+      this.introTitleEl.textContent = `Level ${this.level}`;
+    }
+    if (this.introDetailsEl) {
+      this.introDetailsEl.textContent =
+        this.level === 1
+          ? "Learn the ropes: Use SPACE to reveal the dark corridors, avoid obstacles, and reach the green exit."
+          : "The Haunted Depths: Collect the Haunted Key and activate the Ancient Symbol to unlock the exit. Watch out for ghosts!";
+    }
+    this._setState("intro");
   }
 
   _initLevel() {
-    this.isVictory = false;
     this.levelTime = 0;
-    if (this.victoryOverlayEl) {
-      this.victoryOverlayEl.classList.add("hidden");
-    }
-
+    this.invulnTimer = 0;
     this.maze = new Maze(20, 15, this.level);
     this.atmosphere = new Atmosphere(
       this.canvas.width,
@@ -73,13 +154,13 @@ export class Game {
   }
 
   _advanceLevel() {
-    if (!this.isVictory) return;
+    if (this.state !== "victory") return;
     this.level += 1;
     this._initLevel();
+    this._showIntro();
   }
 
   _showVictory() {
-    this.isVictory = true;
     this.shakeTimer = 0.25;
     this.audio.playVictory();
     const exitBonus = 500;
@@ -87,20 +168,16 @@ export class Game {
     const timePenalty = Math.round(this.levelTime * 5);
     const levelPoints = Math.max(100, exitBonus + energyBonus - timePenalty);
     this.score += levelPoints;
+    this._updateHUD();
 
-    if (this.objectivesEl) {
-      if (this.objectives.enabled) {
-        const k = this.objectives.keyCollected ? "✓" : "○";
-        const s = this.objectives.symbolActivated ? "✓" : "○";
-        this.objectivesEl.textContent = `${k} Key  ${s} Symbol`;
-      } else {
-        this.objectivesEl.textContent = "";
+    if (this.level >= this.maxLevels) {
+      if (this.finalVictoryDetailsEl) {
+        this.finalVictoryDetailsEl.textContent = `You conquered all ${this.maxLevels} levels! Final Score: ${this.score}`;
       }
+      this._setState("final_victory");
+      return;
     }
 
-    if (this.scoreEl) {
-      this.scoreEl.textContent = `Score: ${this.score}`;
-    }
     if (this.victoryTitleEl) {
       this.victoryTitleEl.textContent = `Level ${this.level} Complete!`;
     }
@@ -110,12 +187,20 @@ export class Game {
     if (this.nextLevelBtnEl) {
       this.nextLevelBtnEl.textContent = `Continue to Level ${this.level + 1} (Enter)`;
     }
-    if (this.victoryOverlayEl) {
-      this.victoryOverlayEl.classList.remove("hidden");
+    this._setState("victory");
+  }
+
+  _showGameOver() {
+    if (this.gameOverDetailsEl) {
+      this.gameOverDetailsEl.textContent = `Reached Level ${this.level} | Score: ${this.score}`;
     }
+    this._setState("gameover");
   }
 
   _updateHUD() {
+    if (this.livesEl) {
+      this.livesEl.textContent = "♥".repeat(Math.max(0, this.lives));
+    }
     if (this.objectivesEl) {
       if (this.objectives.enabled) {
         const k = this.objectives.keyCollected ? "✓" : "○";
@@ -125,11 +210,9 @@ export class Game {
         this.objectivesEl.textContent = "";
       }
     }
-
     if (this.scoreEl) {
       this.scoreEl.textContent = `Score: ${this.score}`;
     }
-
     if (this.energyFillEl) {
       const pct = (this.atmosphere.energy / this.atmosphere.maxEnergy) * 100;
       this.energyFillEl.style.width = `${pct.toFixed(1)}%`;
@@ -143,7 +226,6 @@ export class Game {
           this.atmosphere.energy >= this.atmosphere.revealCost
       );
     }
-
     if (this.statusEl) {
       if (this.atmosphere.cooldownTimer > 0) {
         this.statusEl.textContent = `Maze #${this.level} — Cooldown (${this.atmosphere.cooldownTimer.toFixed(1)}s)`;
@@ -156,14 +238,21 @@ export class Game {
   }
 
   update(dt) {
-    if (this.isVictory) {
-      const enterDown = this.input.isDown("Enter");
-      if (enterDown && !this.enterWasDown) {
-        this._advanceLevel();
-      }
-      this.enterWasDown = enterDown;
-      return;
+    const enterDown = this.input.isDown("Enter");
+    if (enterDown && !this.enterWasDown) {
+      if (this.state === "intro") this._setState("playing");
+      else if (this.state === "victory") this._advanceLevel();
     }
+    this.enterWasDown = enterDown;
+
+    const escDown = this.input.isDown("Escape") || this.input.isDown("KeyP");
+    if (escDown && !this.escWasDown) {
+      if (this.state === "playing") this._setState("paused");
+      else if (this.state === "paused") this._setState("playing");
+    }
+    this.escWasDown = escDown;
+
+    if (this.state !== "playing") return;
 
     this.levelTime += dt;
     if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
@@ -192,6 +281,7 @@ export class Game {
         this.footstepTimer = 0.28;
       }
     }
+
     this.atmosphere.update(dt);
     const objEvents = this.objectives.update(this.player);
     if (objEvents.keyCollectedNow) {
@@ -202,26 +292,31 @@ export class Game {
       this.score += 150;
       this.audio.playCollect();
     }
+
     const revealStrength = this.atmosphere.getRevealStrength();
     this.hazards.update(dt, this.player, revealStrength);
 
     if (this.invulnTimer > 0) {
       this.invulnTimer = Math.max(0, this.invulnTimer - dt);
     } else if (this.hazards.checkPlayerCollision(this.player)) {
-      this.player.x = this.maze.spawn.x;
-      this.player.y = this.maze.spawn.y;
-      this.invulnTimer = 1.5;
+      this.lives -= 1;
       this.shakeTimer = 0.35;
       this.audio.playHit();
       this.score = Math.max(0, this.score - 50);
+      if (this.lives <= 0) {
+        this._updateHUD();
+        this._showGameOver();
+        return;
+      }
+      this.player.x = this.maze.spawn.x;
+      this.player.y = this.maze.spawn.y;
+      this.invulnTimer = 1.5;
     }
 
-    // Reveal minimap tiles within current visibility radius
-    const strength = this.atmosphere.getRevealStrength();
     const currentRadius =
       this.atmosphere.basePlayerRadius +
       (this.atmosphere.maxRevealRadius - this.atmosphere.basePlayerRadius) *
-        strength;
+        revealStrength;
     const { newTiles, discoveredHidden } = this.minimap.revealAround(
       this.player.x,
       this.player.y,
@@ -233,7 +328,6 @@ export class Game {
 
     this._updateHUD();
 
-    // Check if player reached the maze exit (must unlock in Level 2+)
     const dx = this.player.x - this.maze.exit.x;
     const dy = this.player.y - this.maze.exit.y;
     if (dx * dx + dy * dy < 16 * 16 && this.objectives.isExitUnlocked()) {
@@ -249,10 +343,7 @@ export class Game {
       ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
     }
 
-    // 1. Stone walls, narrow corridors, broken objects, horror decals, exit
     this.maze.render(ctx);
-
-    // 2. Optional navigation markers & Level 2+ objectives
     this.objectives.render(ctx, this.atmosphere.time);
     for (const m of this.minimap.markers) {
       const mx = m.col * this.maze.tileSize + this.maze.tileSize / 2;
@@ -263,26 +354,17 @@ export class Game {
       ctx.fill();
     }
 
-    // 3. Dynamic hazards (ghosts, shadow creatures, haunted traps)
     this.hazards.render(ctx);
-
-    // 4. Top-down animated player (blinks when invulnerable)
     if (this.invulnTimer <= 0 || Math.floor(this.invulnTimer * 10) % 2 === 0) {
       this.player.render(ctx);
     }
 
-    // 4. Darkness mask + Spacebar visibility radius & fade
     this.atmosphere.renderLighting(ctx, this.player);
-
-    // 5. Floating dust & ember particles
     this.atmosphere.renderParticles(ctx);
-
-    // 6. Minimap overlay
     this.minimap.render(ctx, this.maze, this.player, this.canvas.width);
     ctx.restore();
 
-    // 7. Level 1 tutorial hint banner
-    if (this.level === 1 && !this.isVictory) {
+    if (this.level === 1 && this.state === "playing") {
       ctx.save();
       ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
       ctx.fillRect(10, this.canvas.height - 32, 430, 22);

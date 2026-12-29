@@ -168,6 +168,33 @@ body {
   background: #334155;
 }
 
+.lives-badge {
+  color: #ef4444;
+  font-size: 0.95rem;
+  letter-spacing: 0.1em;
+}
+
+.menu-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.btn-secondary {
+  background: #1e293b;
+  color: #e2e8f0;
+  font-weight: 600;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 9px 18px;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.btn-secondary:hover {
+  background: #334155;
+}
+
 #gameCanvas {
   background-color: #16192b;
   border: 2px solid #334155;

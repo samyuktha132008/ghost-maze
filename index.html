@@ -11,6 +11,7 @@
     <header class="hud">
       <h1>Ghost Maze</h1>
       <div class="hud-info">
+        <span id="lives" class="lives-badge" title="Lives">♥♥♥</span>
         <span id="objectives" class="objectives-badge"></span>
         <span id="score" class="score-badge">Score: 0</span>
         <div class="energy-wrapper" title="Visibility Energy (Spacebar)">
@@ -20,10 +21,77 @@
           </div>
         </div>
         <span id="status">Press SPACE to reveal</span>
+        <button id="pauseBtn" class="btn-mute" title="Pause (Esc/P)">⏸</button>
         <button id="muteBtn" class="btn-mute" title="Toggle Mute">🔊</button>
       </div>
     </header>
     <canvas id="gameCanvas" width="640" height="480"></canvas>
+    <div id="mainMenuOverlay" class="victory-overlay">
+      <div class="victory-card">
+        <h2>GHOST MAZE</h2>
+        <p class="victory-details">Navigate the haunted darkness. Use light wisely.</p>
+        <div class="menu-actions">
+          <button id="playBtn" class="btn-next">Play Game</button>
+          <button id="howToPlayBtn" class="btn-secondary">How to Play</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="howToPlayOverlay" class="victory-overlay hidden">
+      <div class="victory-card">
+        <h2>How to Play</h2>
+        <p class="victory-details">
+          <strong>WASD / Arrows:</strong> Move<br />
+          <strong>SPACE:</strong> Temporary Visibility (uses Light Energy)<br />
+          <strong>M:</strong> Drop Navigation Marker<br />
+          <strong>ESC / P:</strong> Pause<br /><br />
+          Avoid ghosts, shadows, and traps. In Level 2, collect the Key and activate the Symbol to unlock the Exit.
+        </p>
+        <button id="backFromHelpBtn" class="btn-next">Back</button>
+      </div>
+    </div>
+
+    <div id="levelIntroOverlay" class="victory-overlay hidden">
+      <div class="victory-card">
+        <h2 id="introTitle">Level 1</h2>
+        <p id="introDetails" class="victory-details"></p>
+        <button id="startLevelBtn" class="btn-next">Start Level (Enter)</button>
+      </div>
+    </div>
+
+    <div id="pauseOverlay" class="victory-overlay hidden">
+      <div class="victory-card">
+        <h2>Paused</h2>
+        <div class="menu-actions">
+          <button id="resumeBtn" class="btn-next">Resume</button>
+          <button id="restartBtn" class="btn-secondary">Restart Level</button>
+          <button id="pauseMenuBtn" class="btn-secondary">Main Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="gameOverOverlay" class="victory-overlay hidden">
+      <div class="victory-card">
+        <h2 style="color: #ef4444;">Game Over</h2>
+        <p id="gameOverDetails" class="victory-details"></p>
+        <div class="menu-actions">
+          <button id="retryBtn" class="btn-next">Retry Level</button>
+          <button id="gameOverMenuBtn" class="btn-secondary">Main Menu</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="finalVictoryOverlay" class="victory-overlay hidden">
+      <div class="victory-card">
+        <h2>You Escaped!</h2>
+        <p id="finalVictoryDetails" class="victory-details"></p>
+        <div class="menu-actions">
+          <button id="playAgainBtn" class="btn-next">Play Again</button>
+          <button id="finalMenuBtn" class="btn-secondary">Main Menu</button>
+        </div>
+      </div>
+    </div>
+
     <div id="victoryOverlay" class="victory-overlay hidden">
       <div class="victory-card">
         <h2 id="victoryTitle">Level 1 Complete!</h2>
