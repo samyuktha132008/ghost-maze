@@ -3,6 +3,7 @@ import { Atmosphere } from "./effects.js";
 import { Player } from "./player.js";
 import { Minimap } from "./minimap.js";
 import { HazardManager } from "./hazards.js";
+import { ObjectiveManager } from "./objectives.js";
 
 export class Game {
   constructor(canvas, ctx, input) {
@@ -13,6 +14,7 @@ export class Game {
     this.statusEl = document.getElementById("status");
     this.energyFillEl = document.getElementById("energyFill");
     this.scoreEl = document.getElementById("score");
+    this.objectivesEl = document.getElementById("objectives");
     this.victoryOverlayEl = document.getElementById("victoryOverlay");
     this.victoryTitleEl = document.getElementById("victoryTitle");
     this.victoryDetailsEl = document.getElementById("victoryDetails");
@@ -54,6 +56,7 @@ export class Game {
       this.maze.tileSize
     );
     this.hazards = new HazardManager(this.maze, this.level);
+    this.objectives = new ObjectiveManager(this.maze, this.level);
     this._updateHUD();
   }
 
@@ -69,6 +72,16 @@ export class Game {
     const energyBonus = Math.round(this.atmosphere.energy * 3);
     const levelPoints = 500 + timeBonus + energyBonus;
     this.score += levelPoints;
+
+    if (this.objectivesEl) {
+      if (this.objectives.enabled) {
+        const k = this.objectives.keyCollected ? "✓" : "○";
+        const s = this.objectives.symbolActivated ? "✓" : "○";
+        this.objectivesEl.textContent = `${k} Key  ${s} Symbol`;
+      } else {
+        this.objectivesEl.textContent = "";
+      }
+    }
 
     if (this.scoreEl) {
       this.scoreEl.textContent = `Score: ${this.score}`;
@@ -88,6 +101,16 @@ export class Game {
   }
 
   _updateHUD() {
+    if (this.objectivesEl) {
+      if (this.objectives.enabled) {
+        const k = this.objectives.keyCollected ? "✓" : "○";
+        const s = this.objectives.symbolActivated ? "✓" : "○";
+        this.objectivesEl.textContent = `${k} Key  ${s} Symbol`;
+      } else {
+        this.objectivesEl.textContent = "";
+      }
+    }
+
     if (this.scoreEl) {
       this.scoreEl.textContent = `Score: ${this.score}`;
     }
@@ -143,6 +166,7 @@ export class Game {
 
     this.player.update(dt, this.input, this.maze);
     this.atmosphere.update(dt);
+    this.objectives.update(this.player);
     const revealStrength = this.atmosphere.getRevealStrength();
     this.hazards.update(dt, this.player, revealStrength);
 
@@ -165,10 +189,10 @@ export class Game {
 
     this._updateHUD();
 
-    // Check if player reached the maze exit
+    // Check if player reached the maze exit (must unlock in Level 2+)
     const dx = this.player.x - this.maze.exit.x;
     const dy = this.player.y - this.maze.exit.y;
-    if (dx * dx + dy * dy < 16 * 16) {
+    if (dx * dx + dy * dy < 16 * 16 && this.objectives.isExitUnlocked()) {
       this._showVictory();
     }
   }
@@ -179,7 +203,8 @@ export class Game {
     // 1. Stone walls, narrow corridors, broken objects, horror decals, exit
     this.maze.render(ctx);
 
-    // 2. Optional navigation markers in the maze
+    // 2. Optional navigation markers & Level 2+ objectives
+    this.objectives.render(ctx, this.atmosphere.time);
     for (const m of this.minimap.markers) {
       const mx = m.col * this.maze.tileSize + this.maze.tileSize / 2;
       const my = m.row * this.maze.tileSize + this.maze.tileSize / 2;
