@@ -1,6 +1,6 @@
 export const TILE_SIZE = 32;
 
-// Legend:
+// Tile legend:
 // '#' = Stone wall
 // '.' = Flagstone floor
 // 'T' = Floor with wall torch (flickering light source)
@@ -9,39 +9,180 @@ export const TILE_SIZE = 32;
 // 'S' = Skull / bones decoration (walkable)
 // 'W' = Cobweb corner decoration (walkable)
 // 'R' = Eerie floor stain / rune (walkable)
-// 'E' = Player spawn
-const MAZE_MAP = [
-  "####################",
-  "#E..#...T..#..W....#",
-  "#.#.#.####.#.#####.#",
-  "#.#...#..B.#.....#.#",
-  "#.###.#.##.###.#.#.#",
-  "#T..#.#..S...#.#.T.#",
-  "###.#.######.#.###.#",
-  "#...#....T...#.....#",
-  "#.#####.####.#####.#",
-  "#.#...B.#..R.#...#.#",
-  "#.#.###.#.##.#.#.#.#",
-  "#T..#...#....#.#..T#",
-  "###.#.######.#.###.#",
-  "#W..P....S...#..B..#",
-  "####################",
-];
+// 'E' = Player spawn (Start)
+// 'X' = Maze Exit
 
 export class Maze {
-  constructor() {
-    this.rows = MAZE_MAP.length;
-    this.cols = MAZE_MAP[0].length;
+  constructor(cols = 20, rows = 15) {
+    this.cols = cols;
+    this.rows = rows;
     this.tileSize = TILE_SIZE;
-    this.grid = MAZE_MAP.map((row) => row.split(""));
     this.torches = [];
     this.spawn = { x: TILE_SIZE * 1.5, y: TILE_SIZE * 1.5 };
+    this.exit = { x: TILE_SIZE * 1.5, y: TILE_SIZE * 1.5, col: 1, row: 1 };
 
+    this.grid = this._generateSolvableMaze();
     this._parseEntities();
     this.staticCanvas = this._buildStaticLayer();
   }
 
+  _generateSolvableMaze() {
+    // Use odd dimensions for clean 1-tile corridors and 1-tile walls
+    const genCols = this.cols % 2 === 0 ? this.cols - 1 : this.cols;
+    const genRows = this.rows % 2 === 0 ? this.rows - 1 : this.rows;
+
+    const grid = Array.from({ length: this.rows }, () =>
+      Array(this.cols).fill("#")
+    );
+
+    // Randomized Depth-First Search (Recursive Backtracker)
+    const startCol = 1;
+    const startRow = 1;
+    grid[startRow][startCol] = ".";
+    const stack = [[startCol, startRow]];
+    const dirs = [
+      [0, -2],
+      [2, 0],
+      [0, 2],
+      [-2, 0],
+    ];
+
+    while (stack.length > 0) {
+      const [c, r] = stack[stack.length - 1];
+      const neighbors = [];
+
+      for (const [dc, dr] of dirs) {
+        const nc = c + dc;
+        const nr = r + dr;
+        if (
+          nc > 0 &&
+          nc < genCols &&
+          nr > 0 &&
+          nr < genRows &&
+          grid[nr][nc] === "#"
+        ) {
+          neighbors.push([nc, nr, c + dc / 2, r + dr / 2]);
+        }
+      }
+
+      if (neighbors.length > 0) {
+        const [nc, nr, wc, wr] =
+          neighbors[Math.floor(Math.random() * neighbors.length)];
+        grid[wr][wc] = ".";
+        grid[nr][nc] = ".";
+        stack.push([nc, nr]);
+      } else {
+        stack.pop();
+      }
+    }
+
+    // BFS from start to find the farthest reachable cell for the Exit
+    const { farthest, distances } = this._bfs(grid, startCol, startRow);
+    grid[startRow][startCol] = "E";
+    grid[farthest.row][farthest.col] = "X";
+
+    // Decorate corridors, intersections, and dead ends
+    this._decorateMaze(grid, startCol, startRow, farthest, distances);
+
+    return grid;
+  }
+
+  _bfs(grid, startCol, startRow) {
+    const visited = Array.from({ length: this.rows }, () =>
+      Array(this.cols).fill(false)
+    );
+    const distances = Array.from({ length: this.rows }, () =>
+      Array(this.cols).fill(-1)
+    );
+    const queue = [[startCol, startRow, 0]];
+    visited[startRow][startCol] = true;
+    distances[startRow][startCol] = 0;
+
+    let farthest = { col: startCol, row: startRow, dist: 0 };
+    const stepDirs = [
+      [0, -1],
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+    ];
+
+    while (queue.length > 0) {
+      const [c, r, d] = queue.shift();
+      if (d > farthest.dist) {
+        farthest = { col: c, row: r, dist: d };
+      }
+
+      for (const [dc, dr] of stepDirs) {
+        const nc = c + dc;
+        const nr = r + dr;
+        if (
+          nr >= 0 &&
+          nr < this.rows &&
+          nc >= 0 &&
+          nc < this.cols &&
+          !visited[nr][nc] &&
+          grid[nr][nc] !== "#" &&
+          grid[nr][nc] !== "B" &&
+          grid[nr][nc] !== "P"
+        ) {
+          visited[nr][nc] = true;
+          distances[nr][nc] = d + 1;
+          queue.push([nc, nr, d + 1]);
+        }
+      }
+    }
+
+    return { farthest, distances };
+  }
+
+  isSolvable() {
+    const startCol = Math.floor(this.spawn.x / this.tileSize);
+    const startRow = Math.floor(this.spawn.y / this.tileSize);
+    const { distances } = this._bfs(this.grid, startCol, startRow);
+    return distances[this.exit.row][this.exit.col] !== -1;
+  }
+
+  _decorateMaze(grid, startCol, startRow, exitPos) {
+    const stepDirs = [
+      [0, -1],
+      [1, 0],
+      [0, 1],
+      [-1, 0],
+    ];
+
+    for (let r = 1; r < this.rows - 1; r++) {
+      for (let c = 1; c < this.cols - 1; c++) {
+        if (grid[r][c] !== ".") continue;
+
+        let openNeighbors = 0;
+        for (const [dc, dr] of stepDirs) {
+          if (grid[r + dr][c + dc] !== "#") openNeighbors++;
+        }
+
+        const rand = Math.random();
+        // Place torches at intersections or occasional corridors
+        if (openNeighbors >= 3 && rand < 0.45) {
+          grid[r][c] = "T";
+        } else if (openNeighbors === 1 && rand < 0.35) {
+          // Dead ends: place broken objects (safe, never blocks path) or skulls
+          grid[r][c] = Math.random() < 0.5 ? "B" : "S";
+        } else if (rand < 0.06) {
+          grid[r][c] = "W";
+        } else if (rand < 0.1) {
+          grid[r][c] = "R";
+        } else if (rand < 0.13) {
+          grid[r][c] = "T";
+        }
+      }
+    }
+
+    // Ensure start and exit remain intact
+    grid[startRow][startCol] = "E";
+    grid[exitPos.row][exitPos.col] = "X";
+  }
+
   _parseEntities() {
+    this.torches = [];
     for (let r = 0; r < this.rows; r++) {
       for (let c = 0; c < this.cols; c++) {
         const ch = this.grid[r][c];
@@ -52,6 +193,8 @@ export class Maze {
           this.torches.push({ x: cx, y: cy, phase: (r * 7 + c * 13) % 100 });
         } else if (ch === "E") {
           this.spawn = { x: cx, y: cy };
+        } else if (ch === "X") {
+          this.exit = { x: cx, y: cy, col: c, row: r };
         }
       }
     }
@@ -111,6 +254,7 @@ export class Maze {
           else if (ch === "W") this._drawCobweb(ctx, x, y);
           else if (ch === "R") this._drawEerieRune(ctx, x, y);
           else if (ch === "T") this._drawTorchBracket(ctx, x, y);
+          else if (ch === "X") this._drawExit(ctx, x, y);
         }
       }
     }
@@ -124,12 +268,10 @@ export class Maze {
     ctx.fillStyle = `rgb(${18 + shade}, ${20 + shade}, ${30 + shade})`;
     ctx.fillRect(x, y, ts, ts);
 
-    // Flagstone seams
     ctx.strokeStyle = "rgba(8, 10, 16, 0.65)";
     ctx.lineWidth = 1;
     ctx.strokeRect(x + 0.5, y + 0.5, ts - 1, ts - 1);
 
-    // Occasional floor crack
     if ((r * 11 + c * 17) % 7 === 0) {
       ctx.strokeStyle = "rgba(5, 6, 10, 0.7)";
       ctx.beginPath();
@@ -145,18 +287,15 @@ export class Maze {
     ctx.fillStyle = "#252936";
     ctx.fillRect(x, y, ts, ts);
 
-    // Brick courses
     ctx.fillStyle = "#2f3444";
     ctx.fillRect(x + 2, y + 2, ts / 2 - 3, ts / 2 - 3);
     ctx.fillRect(x + ts / 2 + 1, y + 2, ts / 2 - 3, ts / 2 - 3);
     ctx.fillRect(x + 2, y + ts / 2 + 1, ts - 4, ts / 2 - 3);
 
-    // Dark mortar & bevel
     ctx.strokeStyle = "#12141c";
     ctx.lineWidth = 1.5;
     ctx.strokeRect(x + 0.75, y + 0.75, ts - 1.5, ts - 1.5);
 
-    // Subtle moss/dampness on some walls
     if ((r * 7 + c * 13) % 5 === 0) {
       ctx.fillStyle = "rgba(42, 74, 52, 0.35)";
       ctx.fillRect(x + 3, y + ts - 8, 12, 5);
@@ -170,7 +309,6 @@ export class Maze {
     ctx.lineWidth = 1.5;
     ctx.strokeRect(x + 6, y + 8, 18, 16);
 
-    // Broken planks
     ctx.strokeStyle = "#6b4d35";
     ctx.beginPath();
     ctx.moveTo(x + 6, y + 8);
@@ -179,7 +317,6 @@ export class Maze {
     ctx.lineTo(x + 12, y + 24);
     ctx.stroke();
 
-    // Splinters
     ctx.fillStyle = "#5c422e";
     ctx.fillRect(x + 22, y + 23, 6, 2);
     ctx.fillRect(x + 3, y + 20, 4, 2);
@@ -196,7 +333,6 @@ export class Maze {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // Crack
     ctx.strokeStyle = "#11131a";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
@@ -207,7 +343,6 @@ export class Maze {
   }
 
   _drawSkulls(ctx, x, y) {
-    // Skull
     ctx.fillStyle = "#cbd5e1";
     ctx.beginPath();
     ctx.arc(x + 14, y + 16, 4.5, 0, Math.PI * 2);
@@ -216,7 +351,6 @@ export class Maze {
     ctx.fillRect(x + 12, y + 15, 1.5, 1.5);
     ctx.fillRect(x + 15, y + 15, 1.5, 1.5);
 
-    // Crossed bone
     ctx.strokeStyle = "#94a3b8";
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -263,6 +397,25 @@ export class Maze {
     ctx.fillStyle = "#f97316";
     ctx.beginPath();
     ctx.arc(cx, cy - 3, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  _drawExit(ctx, x, y) {
+    const cx = x + this.tileSize / 2;
+    const cy = y + this.tileSize / 2;
+
+    ctx.fillStyle = "rgba(16, 185, 129, 0.25)";
+    ctx.fillRect(x + 4, y + 4, this.tileSize - 8, this.tileSize - 8);
+
+    ctx.strokeStyle = "#10b981";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(cx, cy, 9, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.fillStyle = "#34d399";
+    ctx.beginPath();
+    ctx.arc(cx, cy, 4, 0, Math.PI * 2);
     ctx.fill();
   }
 
