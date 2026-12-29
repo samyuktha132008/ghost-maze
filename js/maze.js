@@ -13,16 +13,38 @@ export const TILE_SIZE = 32;
 // 'E' = Player spawn (Start)
 // 'X' = Maze Exit
 
+const LEVEL_1_MAP = [
+  "####################",
+  "#E....#............#",
+  "###.#.#.####.#####.#",
+  "#...#...#..#.#...#.#",
+  "#.#####.#..#.#.P.#.#",
+  "#.#...#.#..#.#...#.#",
+  "#.#.P.#.#..#.###.#.#",
+  "#.#...#....#...#.#.#",
+  "#.###.########.#.#.#",
+  "#...B.#..T...#.#.B.#",
+  "###.###.####.#.#.#.#",
+  "#D..#...#..#.#...#.#",
+  "#.###.###..#.#####.#",
+  "#.....W....#......X#",
+  "####################",
+];
+
 export class Maze {
-  constructor(cols = 20, rows = 15) {
+  constructor(cols = 20, rows = 15, level = 1) {
     this.cols = cols;
     this.rows = rows;
+    this.level = level;
     this.tileSize = TILE_SIZE;
     this.torches = [];
     this.spawn = { x: TILE_SIZE * 1.5, y: TILE_SIZE * 1.5 };
     this.exit = { x: TILE_SIZE * 1.5, y: TILE_SIZE * 1.5, col: 1, row: 1 };
 
-    this.grid = this._generateSolvableMaze();
+    this.grid =
+      level === 1
+        ? LEVEL_1_MAP.map((row) => row.split(""))
+        : this._generateSolvableMaze();
     this._parseEntities();
     this.staticCanvas = this._buildStaticLayer();
   }

@@ -16,7 +16,7 @@ export class Game {
   }
 
   _initLevel() {
-    this.maze = new Maze();
+    this.maze = new Maze(20, 15, this.level);
     this.atmosphere = new Atmosphere(
       this.canvas.width,
       this.canvas.height,
