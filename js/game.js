@@ -2,6 +2,7 @@ import { Maze } from "./maze.js";
 import { Atmosphere } from "./effects.js";
 import { Player } from "./player.js";
 import { Minimap } from "./minimap.js";
+import { HazardManager } from "./hazards.js";
 
 export class Game {
   constructor(canvas, ctx, input) {
@@ -20,6 +21,7 @@ export class Game {
     this.level = 1;
     this.score = 0;
     this.levelTime = 0;
+    this.invulnTimer = 0;
     this.isVictory = false;
     this.spaceWasDown = false;
     this.mWasDown = false;
@@ -51,6 +53,7 @@ export class Game {
       this.maze.rows,
       this.maze.tileSize
     );
+    this.hazards = new HazardManager(this.maze, this.level);
     this._updateHUD();
   }
 
@@ -140,6 +143,16 @@ export class Game {
 
     this.player.update(dt, this.input, this.maze);
     this.atmosphere.update(dt);
+    this.hazards.update(dt);
+
+    if (this.invulnTimer > 0) {
+      this.invulnTimer = Math.max(0, this.invulnTimer - dt);
+    } else if (this.hazards.checkPlayerCollision(this.player)) {
+      this.player.x = this.maze.spawn.x;
+      this.player.y = this.maze.spawn.y;
+      this.invulnTimer = 1.5;
+      this.score = Math.max(0, this.score - 50);
+    }
 
     // Reveal minimap tiles within current visibility radius
     const strength = this.atmosphere.getRevealStrength();
@@ -175,8 +188,13 @@ export class Game {
       ctx.fill();
     }
 
-    // 3. Top-down animated player
-    this.player.render(ctx);
+    // 3. Dynamic hazards (ghosts, shadow creatures, haunted traps)
+    this.hazards.render(ctx);
+
+    // 4. Top-down animated player (blinks when invulnerable)
+    if (this.invulnTimer <= 0 || Math.floor(this.invulnTimer * 10) % 2 === 0) {
+      this.player.render(ctx);
+    }
 
     // 4. Darkness mask + Spacebar visibility radius & fade
     this.atmosphere.renderLighting(ctx, this.player);
