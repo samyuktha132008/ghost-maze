@@ -11,9 +11,17 @@ export class Atmosphere {
     this.lightCanvas.height = height;
     this.lightCtx = this.lightCanvas.getContext("2d");
 
+    // Strategic visibility energy system
+    this.maxEnergy = 100;
+    this.energy = this.maxEnergy;
+    this.revealCost = 35;
+    this.regenRate = 12; // energy per second when not revealing
+    this.cooldownDuration = 1.2; // seconds
+    this.cooldownTimer = 0;
+
     // Temporary visibility pulse state (triggered by Spacebar)
     this.revealTimer = 0;
-    this.revealDuration = 2.6; // seconds total
+    this.revealDuration = 2.0; // limited duration
     this.maxRevealRadius = 155;
     this.basePlayerRadius = 30;
 
@@ -33,27 +41,43 @@ export class Atmosphere {
     };
   }
 
+  canReveal() {
+    return this.cooldownTimer <= 0 && this.energy >= this.revealCost;
+  }
+
   triggerReveal() {
+    if (!this.canReveal()) return false;
+    this.energy = Math.max(0, this.energy - this.revealCost);
     this.revealTimer = this.revealDuration;
+    this.cooldownTimer = this.cooldownDuration;
+    return true;
   }
 
   getRevealStrength() {
     if (this.revealTimer <= 0) return 0;
     const elapsed = this.revealDuration - this.revealTimer;
-    // Quick expand (0.2s), hold (1.1s), smooth fade out (1.3s)
-    if (elapsed < 0.2) {
-      return elapsed / 0.2;
+    // Quick expand (0.18s), hold (0.82s), smooth fade out (1.0s)
+    if (elapsed < 0.18) {
+      return elapsed / 0.18;
     }
-    if (elapsed < 1.3) {
+    if (elapsed < 1.0) {
       return 1;
     }
-    return Math.max(0, this.revealTimer / (this.revealDuration - 1.3));
+    return Math.max(0, this.revealTimer / (this.revealDuration - 1.0));
   }
 
   update(dt) {
     this.time += dt;
+
+    if (this.cooldownTimer > 0) {
+      this.cooldownTimer = Math.max(0, this.cooldownTimer - dt);
+    }
+
     if (this.revealTimer > 0) {
       this.revealTimer = Math.max(0, this.revealTimer - dt);
+    } else if (this.energy < this.maxEnergy) {
+      // Regenerate energy only when not actively revealing
+      this.energy = Math.min(this.maxEnergy, this.energy + this.regenRate * dt);
     }
 
     for (const p of this.particles) {
@@ -104,6 +128,17 @@ export class Atmosphere {
 
     // Draw the darkness mask onto the main canvas
     ctx.drawImage(this.lightCanvas, 0, 0);
+
+    // Visual pulse ring feedback during active reveal
+    if (strength > 0.05) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(56, 189, 248, ${0.28 * strength})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(player.x, player.y, radius * 0.92, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Subtle flickering torch embers visible in the dark
     ctx.save();

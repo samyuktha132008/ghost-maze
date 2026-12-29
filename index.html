@@ -11,7 +11,13 @@
     <header class="hud">
       <h1>Ghost Maze</h1>
       <div class="hud-info">
-        <span id="status">Press Arrow Keys or WASD to move</span>
+        <div class="energy-wrapper" title="Visibility Energy (Spacebar)">
+          <span class="energy-label">LIGHT</span>
+          <div class="energy-bar-bg">
+            <div id="energyFill" class="energy-bar-fill"></div>
+          </div>
+        </div>
+        <span id="status">Press SPACE to reveal</span>
       </div>
     </header>
     <canvas id="gameCanvas" width="640" height="480"></canvas>

@@ -36,8 +36,48 @@ body {
 }
 
 .hud-info {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   font-size: 0.875rem;
   color: #94a3b8;
+}
+
+.energy-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.energy-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #cbd5e1;
+}
+
+.energy-bar-bg {
+  width: 110px;
+  height: 10px;
+  background-color: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.energy-bar-fill {
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #818cf8);
+  transition: width 0.08s linear, background 0.2s ease;
+}
+
+.energy-bar-fill.low {
+  background: linear-gradient(90deg, #ef4444, #f97316);
+}
+
+.energy-bar-fill.cooldown {
+  background: linear-gradient(90deg, #f59e0b, #fbbf24);
 }
 
 #gameCanvas {

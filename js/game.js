@@ -8,6 +8,7 @@ export class Game {
     this.ctx = ctx;
     this.input = input;
     this.statusEl = document.getElementById("status");
+    this.energyFillEl = document.getElementById("energyFill");
     this.level = 1;
     this.spaceWasDown = false;
 
@@ -22,9 +23,32 @@ export class Game {
       this.maze.torches
     );
     this.player = new Player(this.maze.spawn.x, this.maze.spawn.y);
+    this._updateHUD();
+  }
+
+  _updateHUD() {
+    if (this.energyFillEl) {
+      const pct = (this.atmosphere.energy / this.atmosphere.maxEnergy) * 100;
+      this.energyFillEl.style.width = `${pct.toFixed(1)}%`;
+      this.energyFillEl.classList.toggle(
+        "low",
+        this.atmosphere.energy < this.atmosphere.revealCost
+      );
+      this.energyFillEl.classList.toggle(
+        "cooldown",
+        this.atmosphere.cooldownTimer > 0 &&
+          this.atmosphere.energy >= this.atmosphere.revealCost
+      );
+    }
 
     if (this.statusEl) {
-      this.statusEl.textContent = `Maze #${this.level} — Hold/Press SPACE to reveal`;
+      if (this.atmosphere.cooldownTimer > 0) {
+        this.statusEl.textContent = `Maze #${this.level} — Cooldown (${this.atmosphere.cooldownTimer.toFixed(1)}s)`;
+      } else if (this.atmosphere.energy < this.atmosphere.revealCost) {
+        this.statusEl.textContent = `Maze #${this.level} — Low Energy`;
+      } else {
+        this.statusEl.textContent = `Maze #${this.level} — SPACE to reveal`;
+      }
     }
   }
 
@@ -37,6 +61,7 @@ export class Game {
 
     this.player.update(dt, this.input, this.maze);
     this.atmosphere.update(dt);
+    this._updateHUD();
 
     // Check if player reached the maze exit
     const dx = this.player.x - this.maze.exit.x;
