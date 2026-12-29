@@ -51,6 +51,7 @@ export class HazardManager {
         state: "patrol", // patrol | chase | search
         lastSeen: null,
         searchTimer: 0,
+        trail: [],
       });
     }
 
@@ -103,6 +104,8 @@ export class HazardManager {
       }
 
       if (h.type === "ghost" && player) {
+        h.trail.push({ x: h.x, y: h.y });
+        if (h.trail.length > 8) h.trail.shift();
         this._updateGhostAI(h, dt, player, revealStrength);
         continue;
       }
@@ -232,6 +235,19 @@ export class HazardManager {
         const bob = Math.sin(this.time * 4 + h.phase) * 2.5;
         const gy = h.y + bob;
         ctx.save();
+
+        // Spectral ghost trail
+        for (let i = 0; i < h.trail.length; i++) {
+          const tp = h.trail[i];
+          const alpha = ((i + 1) / h.trail.length) * 0.18;
+          ctx.fillStyle =
+            h.state === "chase"
+              ? `rgba(239, 68, 68, ${alpha})`
+              : `rgba(186, 230, 253, ${alpha})`;
+          ctx.beginPath();
+          ctx.arc(tp.x, tp.y, h.radius * 0.75, 0, Math.PI * 2);
+          ctx.fill();
+        }
 
         // Spectral aura
         ctx.fillStyle =

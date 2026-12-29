@@ -97,9 +97,10 @@ export class Atmosphere {
     const lctx = this.lightCtx;
     lctx.clearRect(0, 0, this.width, this.height);
 
-    // Keep the maze hidden in deep darkness
+    // Keep the maze hidden in deep flickering darkness
+    const darkFlicker = 0.94 + 0.025 * Math.sin(this.time * 9);
     lctx.globalCompositeOperation = "source-over";
-    lctx.fillStyle = "rgba(3, 4, 10, 0.96)";
+    lctx.fillStyle = `rgba(3, 4, 10, ${darkFlicker.toFixed(3)})`;
     lctx.fillRect(0, 0, this.width, this.height);
 
     // Punch out visibility around the player

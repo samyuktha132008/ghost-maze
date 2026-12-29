@@ -154,6 +154,20 @@ body {
   filter: brightness(1.1);
 }
 
+.btn-mute {
+  background: #1e293b;
+  color: #e2e8f0;
+  border: 1px solid #334155;
+  border-radius: 6px;
+  padding: 2px 8px;
+  cursor: pointer;
+  font-size: 0.9rem;
+}
+
+.btn-mute:hover {
+  background: #334155;
+}
+
 #gameCanvas {
   background-color: #16192b;
   border: 2px solid #334155;

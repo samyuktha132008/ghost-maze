@@ -4,6 +4,7 @@ import { Player } from "./player.js";
 import { Minimap } from "./minimap.js";
 import { HazardManager } from "./hazards.js";
 import { ObjectiveManager } from "./objectives.js";
+import { SoundManager } from "./audio.js";
 
 export class Game {
   constructor(canvas, ctx, input) {
@@ -19,11 +20,15 @@ export class Game {
     this.victoryTitleEl = document.getElementById("victoryTitle");
     this.victoryDetailsEl = document.getElementById("victoryDetails");
     this.nextLevelBtnEl = document.getElementById("nextLevelBtn");
+    this.muteBtnEl = document.getElementById("muteBtn");
 
+    this.audio = new SoundManager();
     this.level = 1;
     this.score = 0;
     this.levelTime = 0;
     this.invulnTimer = 0;
+    this.footstepTimer = 0;
+    this.shakeTimer = 0;
     this.isVictory = false;
     this.spaceWasDown = false;
     this.mWasDown = false;
@@ -31,6 +36,13 @@ export class Game {
 
     if (this.nextLevelBtnEl) {
       this.nextLevelBtnEl.addEventListener("click", () => this._advanceLevel());
+    }
+    if (this.muteBtnEl) {
+      this.muteBtnEl.addEventListener("click", () => {
+        this.audio.init();
+        const muted = this.audio.toggleMute();
+        this.muteBtnEl.textContent = muted ? "🔇" : "🔊";
+      });
     }
 
     this._initLevel();
@@ -68,6 +80,8 @@ export class Game {
 
   _showVictory() {
     this.isVictory = true;
+    this.shakeTimer = 0.25;
+    this.audio.playVictory();
     const exitBonus = 500;
     const energyBonus = Math.round(this.atmosphere.energy * 3);
     const timePenalty = Math.round(this.levelTime * 5);
@@ -152,10 +166,14 @@ export class Game {
     }
 
     this.levelTime += dt;
+    if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
 
     const spaceDown = this.input.isDown("Space");
     if (spaceDown && !this.spaceWasDown) {
-      this.atmosphere.triggerReveal();
+      this.audio.init();
+      if (this.atmosphere.triggerReveal()) {
+        this.audio.playReveal();
+      }
     }
     this.spaceWasDown = spaceDown;
 
@@ -166,10 +184,24 @@ export class Game {
     this.mWasDown = mDown;
 
     this.player.update(dt, this.input, this.maze);
+    if (this.player.isMoving) {
+      this.audio.init();
+      this.footstepTimer -= dt;
+      if (this.footstepTimer <= 0) {
+        this.audio.playFootstep();
+        this.footstepTimer = 0.28;
+      }
+    }
     this.atmosphere.update(dt);
     const objEvents = this.objectives.update(this.player);
-    if (objEvents.keyCollectedNow) this.score += 150;
-    if (objEvents.symbolActivatedNow) this.score += 150;
+    if (objEvents.keyCollectedNow) {
+      this.score += 150;
+      this.audio.playCollect();
+    }
+    if (objEvents.symbolActivatedNow) {
+      this.score += 150;
+      this.audio.playCollect();
+    }
     const revealStrength = this.atmosphere.getRevealStrength();
     this.hazards.update(dt, this.player, revealStrength);
 
@@ -179,6 +211,8 @@ export class Game {
       this.player.x = this.maze.spawn.x;
       this.player.y = this.maze.spawn.y;
       this.invulnTimer = 1.5;
+      this.shakeTimer = 0.35;
+      this.audio.playHit();
       this.score = Math.max(0, this.score - 50);
     }
 
@@ -209,6 +243,11 @@ export class Game {
 
   render() {
     const { ctx } = this;
+    ctx.save();
+    if (this.shakeTimer > 0) {
+      const mag = 5 * (this.shakeTimer / 0.35);
+      ctx.translate((Math.random() - 0.5) * mag, (Math.random() - 0.5) * mag);
+    }
 
     // 1. Stone walls, narrow corridors, broken objects, horror decals, exit
     this.maze.render(ctx);
@@ -240,6 +279,7 @@ export class Game {
 
     // 6. Minimap overlay
     this.minimap.render(ctx, this.maze, this.player, this.canvas.width);
+    ctx.restore();
 
     // 7. Level 1 tutorial hint banner
     if (this.level === 1 && !this.isVictory) {
