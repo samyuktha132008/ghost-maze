@@ -9,6 +9,7 @@ export class Game {
     this.input = input;
     this.statusEl = document.getElementById("status");
     this.level = 1;
+    this.spaceWasDown = false;
 
     this._initLevel();
   }
@@ -23,11 +24,17 @@ export class Game {
     this.player = new Player(this.maze.spawn.x, this.maze.spawn.y);
 
     if (this.statusEl) {
-      this.statusEl.textContent = `Maze #${this.level} — Find the green exit`;
+      this.statusEl.textContent = `Maze #${this.level} — Hold/Press SPACE to reveal`;
     }
   }
 
   update(dt) {
+    const spaceDown = this.input.isDown("Space");
+    if (spaceDown && !this.spaceWasDown) {
+      this.atmosphere.triggerReveal();
+    }
+    this.spaceWasDown = spaceDown;
+
     this.player.update(dt, this.input, this.maze);
     this.atmosphere.update(dt);
 
@@ -49,8 +56,8 @@ export class Game {
     // 2. Top-down animated player
     this.player.render(ctx);
 
-    // 3. Darkness & flickering torch lights
-    this.atmosphere.renderLighting(ctx);
+    // 3. Darkness mask + Spacebar visibility radius & fade
+    this.atmosphere.renderLighting(ctx, this.player);
 
     // 4. Floating dust & ember particles
     this.atmosphere.renderParticles(ctx);
