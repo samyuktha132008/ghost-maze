@@ -8,16 +8,37 @@ export class Game {
     this.canvas = canvas;
     this.ctx = ctx;
     this.input = input;
+
     this.statusEl = document.getElementById("status");
     this.energyFillEl = document.getElementById("energyFill");
+    this.scoreEl = document.getElementById("score");
+    this.victoryOverlayEl = document.getElementById("victoryOverlay");
+    this.victoryTitleEl = document.getElementById("victoryTitle");
+    this.victoryDetailsEl = document.getElementById("victoryDetails");
+    this.nextLevelBtnEl = document.getElementById("nextLevelBtn");
+
     this.level = 1;
+    this.score = 0;
+    this.levelTime = 0;
+    this.isVictory = false;
     this.spaceWasDown = false;
     this.mWasDown = false;
+    this.enterWasDown = false;
+
+    if (this.nextLevelBtnEl) {
+      this.nextLevelBtnEl.addEventListener("click", () => this._advanceLevel());
+    }
 
     this._initLevel();
   }
 
   _initLevel() {
+    this.isVictory = false;
+    this.levelTime = 0;
+    if (this.victoryOverlayEl) {
+      this.victoryOverlayEl.classList.add("hidden");
+    }
+
     this.maze = new Maze(20, 15, this.level);
     this.atmosphere = new Atmosphere(
       this.canvas.width,
@@ -33,7 +54,41 @@ export class Game {
     this._updateHUD();
   }
 
+  _advanceLevel() {
+    if (!this.isVictory) return;
+    this.level += 1;
+    this._initLevel();
+  }
+
+  _showVictory() {
+    this.isVictory = true;
+    const timeBonus = Math.max(0, Math.round(500 - this.levelTime * 10));
+    const energyBonus = Math.round(this.atmosphere.energy * 3);
+    const levelPoints = 500 + timeBonus + energyBonus;
+    this.score += levelPoints;
+
+    if (this.scoreEl) {
+      this.scoreEl.textContent = `Score: ${this.score}`;
+    }
+    if (this.victoryTitleEl) {
+      this.victoryTitleEl.textContent = `Level ${this.level} Complete!`;
+    }
+    if (this.victoryDetailsEl) {
+      this.victoryDetailsEl.textContent = `Time: ${this.levelTime.toFixed(1)}s | Level Bonus: +${levelPoints} pts | Total Score: ${this.score}`;
+    }
+    if (this.nextLevelBtnEl) {
+      this.nextLevelBtnEl.textContent = `Continue to Level ${this.level + 1} (Enter)`;
+    }
+    if (this.victoryOverlayEl) {
+      this.victoryOverlayEl.classList.remove("hidden");
+    }
+  }
+
   _updateHUD() {
+    if (this.scoreEl) {
+      this.scoreEl.textContent = `Score: ${this.score}`;
+    }
+
     if (this.energyFillEl) {
       const pct = (this.atmosphere.energy / this.atmosphere.maxEnergy) * 100;
       this.energyFillEl.style.width = `${pct.toFixed(1)}%`;
@@ -60,6 +115,17 @@ export class Game {
   }
 
   update(dt) {
+    if (this.isVictory) {
+      const enterDown = this.input.isDown("Enter");
+      if (enterDown && !this.enterWasDown) {
+        this._advanceLevel();
+      }
+      this.enterWasDown = enterDown;
+      return;
+    }
+
+    this.levelTime += dt;
+
     const spaceDown = this.input.isDown("Space");
     if (spaceDown && !this.spaceWasDown) {
       this.atmosphere.triggerReveal();
@@ -89,8 +155,7 @@ export class Game {
     const dx = this.player.x - this.maze.exit.x;
     const dy = this.player.y - this.maze.exit.y;
     if (dx * dx + dy * dy < 16 * 16) {
-      this.level += 1;
-      this._initLevel();
+      this._showVictory();
     }
   }
 
@@ -121,5 +186,20 @@ export class Game {
 
     // 6. Minimap overlay
     this.minimap.render(ctx, this.maze, this.player, this.canvas.width);
+
+    // 7. Level 1 tutorial hint banner
+    if (this.level === 1 && !this.isVictory) {
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+      ctx.fillRect(10, this.canvas.height - 32, 430, 22);
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "12px system-ui, sans-serif";
+      ctx.fillText(
+        "Tutorial: WASD/Arrows Move • SPACE Reveal • M Marker • Find Green Exit",
+        18,
+        this.canvas.height - 17
+      );
+      ctx.restore();
+    }
   }
 }

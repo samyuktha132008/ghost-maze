@@ -11,6 +11,7 @@
     <header class="hud">
       <h1>Ghost Maze</h1>
       <div class="hud-info">
+        <span id="score" class="score-badge">Score: 0</span>
         <div class="energy-wrapper" title="Visibility Energy (Spacebar)">
           <span class="energy-label">LIGHT</span>
           <div class="energy-bar-bg">
@@ -21,6 +22,13 @@
       </div>
     </header>
     <canvas id="gameCanvas" width="640" height="480"></canvas>
+    <div id="victoryOverlay" class="victory-overlay hidden">
+      <div class="victory-card">
+        <h2 id="victoryTitle">Level 1 Complete!</h2>
+        <p id="victoryDetails" class="victory-details"></p>
+        <button id="nextLevelBtn" class="btn-next">Continue to Level 2 (Enter)</button>
+      </div>
+    </div>
   </main>
   <script type="module" src="js/main.js"></script>
 </body>
