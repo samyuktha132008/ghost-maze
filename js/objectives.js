@@ -47,13 +47,15 @@ export class ObjectiveManager {
   }
 
   update(player) {
-    if (!this.enabled) return;
+    const events = { keyCollectedNow: false, symbolActivatedNow: false };
+    if (!this.enabled) return events;
 
     if (!this.keyCollected && this.keyPos) {
       const dx = player.x - this.keyPos.x;
       const dy = player.y - this.keyPos.y;
       if (dx * dx + dy * dy < 16 * 16) {
         this.keyCollected = true;
+        events.keyCollectedNow = true;
       }
     }
 
@@ -62,8 +64,11 @@ export class ObjectiveManager {
       const dy = player.y - this.symbolPos.y;
       if (dx * dx + dy * dy < 16 * 16) {
         this.symbolActivated = true;
+        events.symbolActivatedNow = true;
       }
     }
+
+    return events;
   }
 
   isExitUnlocked() {

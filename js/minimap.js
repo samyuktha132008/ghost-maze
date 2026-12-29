@@ -10,7 +10,7 @@ export class Minimap {
     this.markers = [];
   }
 
-  revealAround(x, y, radiusPx) {
+  revealAround(x, y, radiusPx, maze = null) {
     const minCol = Math.max(0, Math.floor((x - radiusPx) / this.tileSize));
     const maxCol = Math.min(
       this.cols - 1,
@@ -22,18 +22,26 @@ export class Minimap {
       Math.floor((y + radiusPx) / this.tileSize)
     );
 
+    let newTiles = 0;
+    let discoveredHidden = 0;
     const rSq = radiusPx * radiusPx;
     for (let r = minRow; r <= maxRow; r++) {
       for (let c = minCol; c <= maxCol; c++) {
+        if (this.explored[r][c]) continue;
         const cx = c * this.tileSize + this.tileSize / 2;
         const cy = r * this.tileSize + this.tileSize / 2;
         const dx = cx - x;
         const dy = cy - y;
         if (dx * dx + dy * dy <= rSq) {
           this.explored[r][c] = true;
+          newTiles++;
+          if (maze && maze.grid[r][c] === "H") {
+            discoveredHidden++;
+          }
         }
       }
     }
+    return { newTiles, discoveredHidden };
   }
 
   toggleMarker(x, y) {

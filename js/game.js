@@ -68,9 +68,10 @@ export class Game {
 
   _showVictory() {
     this.isVictory = true;
-    const timeBonus = Math.max(0, Math.round(500 - this.levelTime * 10));
+    const exitBonus = 500;
     const energyBonus = Math.round(this.atmosphere.energy * 3);
-    const levelPoints = 500 + timeBonus + energyBonus;
+    const timePenalty = Math.round(this.levelTime * 5);
+    const levelPoints = Math.max(100, exitBonus + energyBonus - timePenalty);
     this.score += levelPoints;
 
     if (this.objectivesEl) {
@@ -90,7 +91,7 @@ export class Game {
       this.victoryTitleEl.textContent = `Level ${this.level} Complete!`;
     }
     if (this.victoryDetailsEl) {
-      this.victoryDetailsEl.textContent = `Time: ${this.levelTime.toFixed(1)}s | Level Bonus: +${levelPoints} pts | Total Score: ${this.score}`;
+      this.victoryDetailsEl.textContent = `Time: ${this.levelTime.toFixed(1)}s (-${timePenalty} pts) | Exit + Energy: +${exitBonus + energyBonus} pts | Total: ${this.score}`;
     }
     if (this.nextLevelBtnEl) {
       this.nextLevelBtnEl.textContent = `Continue to Level ${this.level + 1} (Enter)`;
@@ -166,7 +167,9 @@ export class Game {
 
     this.player.update(dt, this.input, this.maze);
     this.atmosphere.update(dt);
-    this.objectives.update(this.player);
+    const objEvents = this.objectives.update(this.player);
+    if (objEvents.keyCollectedNow) this.score += 150;
+    if (objEvents.symbolActivatedNow) this.score += 150;
     const revealStrength = this.atmosphere.getRevealStrength();
     this.hazards.update(dt, this.player, revealStrength);
 
@@ -185,7 +188,14 @@ export class Game {
       this.atmosphere.basePlayerRadius +
       (this.atmosphere.maxRevealRadius - this.atmosphere.basePlayerRadius) *
         strength;
-    this.minimap.revealAround(this.player.x, this.player.y, currentRadius);
+    const { newTiles, discoveredHidden } = this.minimap.revealAround(
+      this.player.x,
+      this.player.y,
+      currentRadius,
+      this.maze
+    );
+    if (newTiles > 0) this.score += newTiles * 5;
+    if (discoveredHidden > 0) this.score += discoveredHidden * 75;
 
     this._updateHUD();
 
