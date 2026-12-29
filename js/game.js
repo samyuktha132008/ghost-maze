@@ -1,5 +1,6 @@
 import { Maze } from "./maze.js";
 import { Atmosphere } from "./effects.js";
+import { Player } from "./player.js";
 
 export class Game {
   constructor(canvas, ctx, input) {
@@ -13,29 +14,11 @@ export class Game {
       canvas.height,
       this.maze.torches
     );
-
-    this.player = {
-      x: this.maze.spawn.x,
-      y: this.maze.spawn.y,
-      radius: 10,
-      speed: 140,
-      color: "#38bdf8",
-    };
+    this.player = new Player(this.maze.spawn.x, this.maze.spawn.y);
   }
 
   update(dt) {
-    const { dx, dy } = this.input.getMovementVector();
-    const moveX = dx * this.player.speed * dt;
-    const moveY = dy * this.player.speed * dt;
-
-    // Axis-separated collision for smooth sliding along stone walls
-    if (!this.maze.collidesWithCircle(this.player.x + moveX, this.player.y, this.player.radius)) {
-      this.player.x += moveX;
-    }
-    if (!this.maze.collidesWithCircle(this.player.x, this.player.y + moveY, this.player.radius)) {
-      this.player.y += moveY;
-    }
-
+    this.player.update(dt, this.input, this.maze);
     this.atmosphere.update(dt);
   }
 
@@ -45,11 +28,8 @@ export class Game {
     // 1. Stone walls, narrow corridors, broken objects, horror decals
     this.maze.render(ctx);
 
-    // 2. Player
-    ctx.fillStyle = this.player.color;
-    ctx.beginPath();
-    ctx.arc(this.player.x, this.player.y, this.player.radius, 0, Math.PI * 2);
-    ctx.fill();
+    // 2. Top-down animated player
+    this.player.render(ctx);
 
     // 3. Darkness & flickering torch lights
     this.atmosphere.renderLighting(ctx);
