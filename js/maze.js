@@ -4,8 +4,9 @@ export const TILE_SIZE = 32;
 // '#' = Stone wall
 // '.' = Flagstone floor
 // 'T' = Floor with wall torch (flickering light source)
-// 'B' = Broken crate / debris (solid)
-// 'P' = Cracked pillar (solid)
+// 'B' = Broken furniture (crates/tables, solid)
+// 'P' = Cracked pillar (solid, circular hitbox)
+// 'D' = Blocked passage / collapsed rubble (solid)
 // 'S' = Skull / bones decoration (walkable)
 // 'W' = Cobweb corner decoration (walkable)
 // 'R' = Eerie floor stain / rune (walkable)
@@ -123,7 +124,8 @@ export class Maze {
           !visited[nr][nc] &&
           grid[nr][nc] !== "#" &&
           grid[nr][nc] !== "B" &&
-          grid[nr][nc] !== "P"
+          grid[nr][nc] !== "P" &&
+          grid[nr][nc] !== "D"
         ) {
           visited[nr][nc] = true;
           distances[nr][nc] = d + 1;
@@ -163,9 +165,13 @@ export class Maze {
         // Place torches at intersections or occasional corridors
         if (openNeighbors >= 3 && rand < 0.45) {
           grid[r][c] = "T";
-        } else if (openNeighbors === 1 && rand < 0.35) {
-          // Dead ends: place broken objects (safe, never blocks path) or skulls
-          grid[r][c] = Math.random() < 0.5 ? "B" : "S";
+        } else if (openNeighbors === 1 && rand < 0.45) {
+          // Dead ends: place broken furniture, cracked pillar, blocked passage, or skulls
+          const pick = Math.random();
+          if (pick < 0.35) grid[r][c] = "B";
+          else if (pick < 0.6) grid[r][c] = "P";
+          else if (pick < 0.8) grid[r][c] = "D";
+          else grid[r][c] = "S";
         } else if (rand < 0.06) {
           grid[r][c] = "W";
         } else if (rand < 0.1) {
@@ -205,7 +211,7 @@ export class Maze {
       return true;
     }
     const ch = this.grid[row][col];
-    return ch === "#" || ch === "B" || ch === "P";
+    return ch === "#" || ch === "B" || ch === "P" || ch === "D";
   }
 
   collidesWithCircle(x, y, radius) {
@@ -218,14 +224,39 @@ export class Maze {
       for (let c = minCol; c <= maxCol; c++) {
         if (!this.isSolidTile(c, r)) continue;
 
+        const ch =
+          r >= 0 && r < this.rows && c >= 0 && c < this.cols
+            ? this.grid[r][c]
+            : "#";
         const rx = c * this.tileSize;
         const ry = r * this.tileSize;
-        const closestX = Math.max(rx, Math.min(x, rx + this.tileSize));
-        const closestY = Math.max(ry, Math.min(y, ry + this.tileSize));
-        const dx = x - closestX;
-        const dy = y - closestY;
-        if (dx * dx + dy * dy < radius * radius) {
-          return true;
+
+        if (ch === "P") {
+          // Accurate circular hitbox for stone pillars
+          const cx = rx + this.tileSize / 2;
+          const cy = ry + this.tileSize / 2;
+          const dx = x - cx;
+          const dy = y - cy;
+          const minDist = radius + 11;
+          if (dx * dx + dy * dy < minDist * minDist) return true;
+        } else if (ch === "B") {
+          // Accurate AABB hitbox for broken furniture
+          const bx = rx + 6;
+          const by = ry + 7;
+          const bw = 20;
+          const bh = 18;
+          const closestX = Math.max(bx, Math.min(x, bx + bw));
+          const closestY = Math.max(by, Math.min(y, by + bh));
+          const dx = x - closestX;
+          const dy = y - closestY;
+          if (dx * dx + dy * dy < radius * radius) return true;
+        } else {
+          // Full-tile AABB for stone walls (#) and blocked passages (D)
+          const closestX = Math.max(rx, Math.min(x, rx + this.tileSize));
+          const closestY = Math.max(ry, Math.min(y, ry + this.tileSize));
+          const dx = x - closestX;
+          const dy = y - closestY;
+          if (dx * dx + dy * dy < radius * radius) return true;
         }
       }
     }
@@ -250,6 +281,7 @@ export class Maze {
           this._drawFloor(ctx, x, y, r, c);
           if (ch === "B") this._drawBrokenCrate(ctx, x, y);
           else if (ch === "P") this._drawCrackedPillar(ctx, x, y);
+          else if (ch === "D") this._drawBlockedPassage(ctx, x, y);
           else if (ch === "S") this._drawSkulls(ctx, x, y);
           else if (ch === "W") this._drawCobweb(ctx, x, y);
           else if (ch === "R") this._drawEerieRune(ctx, x, y);
@@ -340,6 +372,30 @@ export class Maze {
     ctx.lineTo(cx, cy);
     ctx.lineTo(cx + 6, cy + 5);
     ctx.stroke();
+  }
+
+  _drawBlockedPassage(ctx, x, y) {
+    const ts = this.tileSize;
+    // Collapsed stone rubble & iron bars
+    ctx.fillStyle = "#1f2430";
+    ctx.fillRect(x + 2, y + 4, ts - 4, ts - 8);
+
+    ctx.strokeStyle = "#475569";
+    ctx.lineWidth = 2;
+    for (let bx = x + 6; bx <= x + ts - 6; bx += 6) {
+      ctx.beginPath();
+      ctx.moveTo(bx, y + 3);
+      ctx.lineTo(bx, y + ts - 3);
+      ctx.stroke();
+    }
+
+    // Rubble stones at base
+    ctx.fillStyle = "#334155";
+    ctx.beginPath();
+    ctx.arc(x + 9, y + 22, 5, 0, Math.PI * 2);
+    ctx.arc(x + 20, y + 23, 6, 0, Math.PI * 2);
+    ctx.arc(x + 15, y + 18, 4, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   _drawSkulls(ctx, x, y) {
